@@ -1,0 +1,141 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+# Determine script directory
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+CONFIG_FILE="$ROOT_DIR/Config.mk"
+
+UPDATE_MODE=false
+if [[ "${1:-}" == "--update" ]]; then
+    UPDATE_MODE=true
+fi
+
+# Parse runtime list from Config.mk
+mapfile -t RUNTIMES < <(grep '$(call add,' "$CONFIG_FILE" | sed 's/.*add,\(.*\)).*/\1/' | tr 'A-Z' 'a-z')
+
+# Function to get config value
+get_config() {
+    local var=$1
+    grep "^${var}[[:space:]]*:=" "$CONFIG_FILE" | sed 's/.*:=[[:space:]]*//' | head -1 || echo ""
+}
+
+# Function to get latest tag from git repo
+get_latest_tag() {
+    local repo=$1
+    local current_tag=$2
+
+    # For branch tracking (e.g., "main"), just return current
+    if [[ "$current_tag" =~ ^[a-z]+$ ]]; then
+        echo "$current_tag"
+        return
+    fi
+
+    # For commit SHAs, get latest tag
+    if [[ ${#current_tag} == 40 ]] && [[ "$current_tag" =~ ^[0-9a-f]+$ ]]; then
+        local latest
+        latest=$(git ls-remote --tags --sort=-v:refname "$repo" 2>/dev/null | \
+            grep -v '\^{}' | \
+            head -1 | \
+            sed 's/.*refs\/tags\///' || echo "")
+        [[ -z "$latest" ]] && echo "?" || echo "$latest"
+        return
+    fi
+
+    # Get all tags and find the latest
+    local latest
+    latest=$(git ls-remote --tags --sort=-v:refname "$repo" 2>/dev/null | \
+        grep -v '\^{}' | \
+        head -1 | \
+        sed 's/.*refs\/tags\///' || echo "")
+
+    [[ -z "$latest" ]] && echo "?" || echo "$latest"
+}
+
+# Function to normalize version for comparison
+normalize_version() {
+    local version=$1
+    # Remove 'v' prefix and custom prefixes
+    echo "$version" | sed -E 's/^v//' | sed -E 's/^(snakeyaml|dist)-//'
+}
+
+# Function to compare versions
+is_update_available() {
+    local current=$1
+    local latest=$2
+
+    # Handle special cases
+    [[ "$latest" == "?" ]] && return 1
+
+    # Normalize and compare
+    local norm_current norm_latest
+    norm_current=$(normalize_version "$current")
+    norm_latest=$(normalize_version "$latest")
+
+    [[ "$norm_current" != "$norm_latest" ]]
+}
+
+# Print header
+printf "%-12s %-15s %-15s %-12s %s\n" "Runtime" "Current" "Latest" "Status" "Repository"
+printf "%s\n" "──────────────────────────────────────────────────────────────────────────────────────────────"
+
+# Track if any updates available
+UPDATES_AVAILABLE=false
+
+# Check each runtime
+for runtime in "${RUNTIMES[@]}"; do
+    VAR=$(echo "$runtime" | tr 'a-z' 'A-Z')
+
+    REPO=$(get_config "REPO_${VAR}")
+    TAG=$(get_config "TAG_${VAR}")
+    PIN=$(get_config "PIN_${VAR}")
+
+    # Check if pinned
+    if [[ "$PIN" == "1" ]]; then
+        REPO_DISPLAY="${REPO:-n/a}"
+        # For pinned items, still get latest as a guess
+        if [[ -n "$REPO" ]]; then
+            LATEST="($(get_latest_tag "$REPO" "$TAG"))"
+        else
+            LATEST="-"
+        fi
+        # Shorten commit SHAs
+        TAG_DISPLAY="$TAG"
+        if [[ ${#TAG} == 40 ]] && [[ "$TAG" =~ ^[0-9a-f]+$ ]]; then
+            TAG_DISPLAY="${TAG:0:8}..."
+        fi
+        printf "%-12s %-15s %-15s %-12s %s\n" "$runtime" "$TAG_DISPLAY" "$LATEST" "📌 pinned" "$REPO_DISPLAY"
+        continue
+    fi
+
+    if [[ -z "$REPO" ]]; then
+        printf "%-12s %-15s %-15s %-12s %s\n" "$runtime" "$TAG" "-" "⚠ no repo" "n/a"
+        continue
+    fi
+
+    LATEST=$(get_latest_tag "$REPO" "$TAG")
+
+    # Determine status
+    if [[ ${#TAG} == 40 ]] && [[ "$TAG" =~ ^[0-9a-f]+$ ]]; then
+        # Commit SHA
+        STATUS="⚠ commit"
+        printf "%-12s %-15s %-15s %-12s %s\n" "$runtime" "${TAG:0:8}..." "$LATEST" "$STATUS" "$REPO"
+    elif [[ "$TAG" =~ ^[a-z]+$ ]]; then
+        # Branch tracking
+        STATUS="~ branch"
+        printf "%-12s %-15s %-15s %-12s %s\n" "$runtime" "$TAG" "$LATEST" "$STATUS" "$REPO"
+    elif is_update_available "$TAG" "$LATEST"; then
+        STATUS="⚠ update"
+        UPDATES_AVAILABLE=true
+        printf "%-12s %-15s %-15s %-12s %s\n" "$runtime" "$TAG" "$LATEST" "$STATUS" "$REPO"
+    else
+        STATUS="✓ current"
+        printf "%-12s %-15s %-15s %-12s %s\n" "$runtime" "$TAG" "$LATEST" "$STATUS" "$REPO"
+    fi
+done
+
+if $UPDATE_MODE && $UPDATES_AVAILABLE; then
+    echo ""
+    echo "Run 'make version-update' to interactively update versions."
+fi

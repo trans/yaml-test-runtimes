@@ -10,7 +10,7 @@ RUN apk add \
         yaml-dev \
  && true
 
-RUN git clone --branch=v$TAG $REPO /build
+RUN git clone --branch=$TAG $REPO /build
 
 WORKDIR /build
 

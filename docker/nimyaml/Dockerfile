@@ -6,7 +6,7 @@ ARG TAG
 RUN apk update \
  && apk add bash
 
-RUN git clone --branch=v$TAG $REPO /build
+RUN git clone --branch=$TAG $REPO /build
 
 WORKDIR /build
 

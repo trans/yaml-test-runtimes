@@ -10,6 +10,12 @@ default:
 force:
 	rm -fr .git/built/
 
+version-check:
+	bin/version-check
+
+version-update:
+	bin/version-check --update
+
 build: docker/alpine $(DOCKER_RUNTIMES) docker/main
 
 push shell: build
