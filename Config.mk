@@ -5,7 +5,7 @@ endef
 
 # Final all runtimes image created by `make build`:
 IMAGE_MAIN    := yaml-test-runtimes
-TAG_MAIN      := 0.1.37
+TAG_MAIN      := 0.1.38
 
 # Local Alpine builder base image:
 # https://hub.docker.com/_/alpine?tab=tags
@@ -61,9 +61,8 @@ FROM_LUAYAML  := yamlio/yaml-test-alpine:$(TAG_ALPINE)
 $(call add,LUAYAML)
 
 REPO_NIMYAML  := https://github.com/flyx/NimYAML
-TAG_NIMYAML   := v1.0.0
-# TAG_NIMYAML   := v2.2.1
-FROM_NIMYAML  := nimlang/nim:1.6.0-alpine
+TAG_NIMYAML   := v2.2.1
+FROM_NIMYAML  := nimlang/nim:2.2.0-alpine
 $(call add,NIMYAML)
 
 REPO_NPMYAML  := https://github.com/eemeli/yaml
