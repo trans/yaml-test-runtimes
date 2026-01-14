@@ -5,7 +5,7 @@ endef
 
 # Final all runtimes image created by `make build`:
 IMAGE_MAIN    := yaml-test-runtimes
-TAG_MAIN      := 0.1.38
+TAG_MAIN      := 0.1.39
 
 # Local Alpine builder base image:
 # https://hub.docker.com/_/alpine?tab=tags
@@ -45,7 +45,7 @@ FROM_HSYAML   := alpine:3.10.2
 $(call add,HSYAML)
 
 REPO_LIBFYAML := https://github.com/pantoniou/libfyaml
-TAG_LIBFYAML  := v0.9
+TAG_LIBFYAML  := v0.9.1
 FROM_LIBFYAML := yamlio/yaml-test-alpine:$(TAG_ALPINE)
 $(call add,LIBFYAML)
 
