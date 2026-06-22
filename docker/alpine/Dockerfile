@@ -1,4 +1,4 @@
-ARG FROM
+ARG FROM=3.22.0
 FROM $FROM
 
 RUN apk update \

@@ -34,7 +34,8 @@ FROM_DOTNET   := mcr.microsoft.com/dotnet/core/sdk:3.1-alpine
 $(call add,DOTNET)
 
 REPO_GOYAML   := https://github.com/yaml/go-yaml
-TAG_GOYAML    := main
+# TAG_GOYAML    := main
+TAG_GOYAML    := 348d6304d5a8f71e755d9c9c4599f8ef7053cc37
 PIN_GOYAML    := 1
 FROM_GOYAML   := yamlio/yaml-test-alpine:$(TAG_ALPINE)
 $(call add,GOYAML)
@@ -45,7 +46,7 @@ FROM_HSYAML   := alpine:3.10.2
 $(call add,HSYAML)
 
 REPO_LIBFYAML := https://github.com/pantoniou/libfyaml
-TAG_LIBFYAML  := v1.0.0-alpha4
+TAG_LIBFYAML  := v1.0.0-alpha7
 FROM_LIBFYAML := yamlio/yaml-test-alpine:$(TAG_ALPINE)
 $(call add,LIBFYAML)
 
@@ -85,7 +86,7 @@ FROM_PYYAML   := yamlio/yaml-test-alpine:$(TAG_ALPINE)
 $(call add,PYYAML)
 
 REPO_RAPID    := https://github.com/biojppm/rapidyaml
-TAG_RAPID     := 0.15.2
+TAG_RAPID     := v0.15.2
 FROM_RAPID    := yamlio/yaml-test-alpine:$(TAG_ALPINE)
 $(call add,RAPID)
 
@@ -97,7 +98,7 @@ FROM_RUAMEL   := yamlio/yaml-test-alpine:$(TAG_ALPINE)
 $(call add,RUAMEL)
 
 REPO_RUSTYAML := https://github.com/yaml/yaml-serde
-TAG_RUSTYAML  := 0.9.34
+TAG_RUSTYAML  := 0.10.4
 FROM_RUSTYAML := yamlio/yaml-test-alpine:$(TAG_ALPINE)
 $(call add,RUSTYAML)
 

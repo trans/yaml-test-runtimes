@@ -42,3 +42,6 @@ COPY bin/yaml-test-parse-rapid-engine \
 
 COPY bin/yaml-test-parse-rapid-tree \
         /export/usr/local/bin/
+
+COPY bin/yaml-test-parse-rapid \
+        /export/usr/local/bin/
