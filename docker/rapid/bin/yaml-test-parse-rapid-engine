@@ -3,4 +3,4 @@
 # ints handler:
 # YAML -> ints -> testsuite events
 
-ryml-yaml-events ts_ints -
+ryml-yaml-events ts_ints --resolve-tags -

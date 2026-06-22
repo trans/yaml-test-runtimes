@@ -3,4 +3,4 @@
 # tree handler:
 # YAML -> tree -> testsuite events
 
-ryml-yaml-events ts_tree -
+ryml-yaml-events ts_tree --resolve-tags -
