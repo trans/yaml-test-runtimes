@@ -5,7 +5,7 @@ endef
 
 # Final all runtimes image created by `make build`:
 IMAGE_MAIN    := yaml-test-runtimes
-TAG_MAIN      := 0.1.42
+TAG_MAIN      := 0.1.43
 
 # Local Alpine builder base image:
 # https://hub.docker.com/_/alpine?tab=tags
@@ -45,7 +45,7 @@ FROM_HSYAML   := alpine:3.10.2
 $(call add,HSYAML)
 
 REPO_LIBFYAML := https://github.com/pantoniou/libfyaml
-TAG_LIBFYAML  := v0.9.4
+TAG_LIBFYAML  := v1.0.0-alpha4
 FROM_LIBFYAML := yamlio/yaml-test-alpine:$(TAG_ALPINE)
 $(call add,LIBFYAML)
 
@@ -66,7 +66,7 @@ FROM_NIMYAML  := nimlang/nim:2.2.0-alpine
 $(call add,NIMYAML)
 
 REPO_NPMYAML  := https://github.com/eemeli/yaml
-TAG_NPMYAML   := v2.8.2
+TAG_NPMYAML   := v3.0.0-0
 FROM_NPMYAML  := yamlio/yaml-test-alpine:$(TAG_ALPINE)
 $(call add,NPMYAML)
 
@@ -85,18 +85,18 @@ FROM_PYYAML   := yamlio/yaml-test-alpine:$(TAG_ALPINE)
 $(call add,PYYAML)
 
 REPO_RAPID    := https://github.com/biojppm/rapidyaml
-TAG_RAPID     := v0.10.0
+TAG_RAPID     := v0.11.0
 FROM_RAPID    := yamlio/yaml-test-alpine:$(TAG_ALPINE)
 $(call add,RAPID)
 
 # https://pypi.org/project/ruamel.yaml/
 REPO_RUAMEL   := https://pypi.org/project/ruamel.yaml/
-TAG_RUAMEL    := 0.18.17
+TAG_RUAMEL    := 0.19.1
 PIN_RUAMEL    := 1
 FROM_RUAMEL   := yamlio/yaml-test-alpine:$(TAG_ALPINE)
 $(call add,RUAMEL)
 
-REPO_RUSTYAML := https://github.com/dtolnay/serde-yaml
+REPO_RUSTYAML := https://github.com/yaml/yaml-serde
 TAG_RUSTYAML  := 0.9.34
 FROM_RUSTYAML := yamlio/yaml-test-alpine:$(TAG_ALPINE)
 $(call add,RUSTYAML)
