@@ -70,6 +70,11 @@ TAG_NPMYAML   := v3.0.0-2
 FROM_NPMYAML  := yamlio/yaml-test-alpine:$(TAG_ALPINE)
 $(call add,NPMYAML)
 
+REPO_OYL      := https://github.com/openbohemians/oyl
+TAG_OYL       := v1.5.0
+FROM_OYL      := yamlio/yaml-test-alpine:$(TAG_ALPINE)
+$(call add,OYL)
+
 # https://metacpan.org/pod/YAML::PP
 REPO_PPYAML   := https://metacpan.org/pod/YAML::PP
 TAG_PPYAML    := v0.43.0

@@ -13,6 +13,7 @@ testers="
   yaml-test-parse-luayaml
   yaml-test-parse-nimyaml
   yaml-test-parse-npmyaml
+  yaml-test-parse-oyl
   yaml-test-parse-ppyaml
   yaml-test-parse-pyyaml
   yaml-test-parse-rapid-engine

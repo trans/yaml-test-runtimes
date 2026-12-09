@@ -10,6 +10,7 @@ ARG LIBYAML
 ARG LUAYAML
 ARG NIMYAML
 ARG NPMYAML
+ARG OYL
 ARG PPYAML
 ARG PYYAML
 ARG RAPID
@@ -29,6 +30,7 @@ FROM yamlio/yaml-test-libyaml:$LIBYAML   AS libyaml
 FROM yamlio/yaml-test-luayaml:$LUAYAML   AS luayaml
 FROM yamlio/yaml-test-nimyaml:$NIMYAML   AS nimyaml
 FROM yamlio/yaml-test-npmyaml:$NPMYAML   AS npmyaml
+FROM yamlio/yaml-test-oyl:$OYL           AS oyl
 FROM yamlio/yaml-test-ppyaml:$PPYAML     AS ppyaml
 FROM yamlio/yaml-test-pyyaml:$PYYAML     AS pyyaml
 FROM yamlio/yaml-test-rapid:$RAPID       AS rapid
@@ -84,6 +86,7 @@ COPY --from=libyaml  /export/ /
 COPY --from=luayaml  /export/ /
 COPY --from=nimyaml  /export/ /
 COPY --from=npmyaml  /export/ /
+COPY --from=oyl      /export/ /
 COPY --from=ppyaml   /export/ /
 COPY --from=pyyaml   /export/ /
 COPY --from=rapid    /export/ /
