@@ -7,6 +7,7 @@ RUN apk update \
  && apk add \
         bash \
         cabal \
+        curl \
         g++ \
         ghc \
         git \
@@ -23,10 +24,12 @@ RUN git init --quiet \
  && git reset --hard FETCH_HEAD \
  && true
 
+COPY hackage.config /root/.cabal/config
+
 RUN cabal update \
  && cabal new-build exe:yaml2yeast
 
-COPY bin/* /export/usr/local/bin/
+COPY refhs/bin/* /export/usr/local/bin/
 
 RUN cp \
         dist-newstyle/build/x86_64-linux/ghc-8.4.3/YamlReference-0.10.0/x/yaml2yeast/build/yaml2yeast/yaml2yeast \

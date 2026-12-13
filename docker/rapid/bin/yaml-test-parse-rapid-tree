@@ -1,6 +1,3 @@
-#!/bin/sh
+#!/bin/bash
 
-# tree handler:
-# YAML -> tree -> testsuite events
-
-ryml-yaml-events ts_tree --resolve-tags -
+exec ryml-parse-emit --testsuite --resolve-tags -

@@ -1,141 +1,195 @@
-#!/usr/bin/env bash
+#!/usr/bin/env python3
 
-set -euo pipefail
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+from urllib.request import Request, urlopen
+import xml.etree.ElementTree as ET
 
-# Determine script directory
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
-CONFIG_FILE="$ROOT_DIR/Config.mk"
 
-UPDATE_MODE=false
-if [[ "${1:-}" == "--update" ]]; then
-    UPDATE_MODE=true
-fi
+CONFIG = Path(__file__).resolve().parent.parent / "Config.mk"
+TIMEOUT = 15
+VERSION = re.compile(
+    r"(\d+(?:\.\d+)+)(?:-((?:alpha|beta|rc)\.?\d+|\d+))?"
+)
+CHANNELS = {"alpha": 1, "beta": 2, "rc": 3}
 
-# Parse runtime list from Config.mk
-mapfile -t RUNTIMES < <(grep '$(call add,' "$CONFIG_FILE" | sed 's/.*add,\(.*\)).*/\1/' | tr 'A-Z' 'a-z')
 
-# Function to get config value
-get_config() {
-    local var=$1
-    grep "^${var}[[:space:]]*:=" "$CONFIG_FILE" | sed 's/.*:=[[:space:]]*//' | head -1 || echo ""
-}
+def read_config(path):
+    config = path.read_text()
+    values = dict(re.findall(r"(?m)^(\w+)\s*:=\s*([^\s#]+)", config))
+    names = re.findall(r"(?m)^\$\(call add,([A-Z]+)\)$", config)
+    return [(name, values[f"TAG_{name}"], values[f"REPO_{name}"],
+             values.get(f"PIN_{name}") == "1") for name in names]
 
-# Function to get latest tag from git repo
-get_latest_tag() {
-    local repo=$1
-    local current_tag=$2
 
-    # For branch tracking (e.g., "main"), just return current
-    if [[ "$current_tag" =~ ^[a-z]+$ ]]; then
-        echo "$current_tag"
-        return
-    fi
+def version_key(name, version):
+    if name == "SNAKEENG":
+        version = version.removeprefix("snakeyaml-engine-")
+    elif name == "SNAKE":
+        version = version.removeprefix("snakeyaml-")
+    if name == "PPYAML" and (old := re.fullmatch(r"0\.(\d{3})", version)):
+        version = f"0.{int(old[1])}.0"
+    match = VERSION.fullmatch(version.removeprefix("v"))
+    if not match:
+        return None
+    release = tuple(map(int, match[1].split(".")))
+    while release and release[-1] == 0:
+        release = release[:-1]
+    if match[2] is None:
+        return release, 4, 0
+    if match[2].isdigit():
+        return release, 0, int(match[2])
+    channel, sequence = re.fullmatch(r"(alpha|beta|rc)\.?(\d+)", match[2]).groups()
+    return release, CHANNELS[channel], int(sequence)
 
-    # For commit SHAs, get latest tag
-    if [[ ${#current_tag} == 40 ]] && [[ "$current_tag" =~ ^[0-9a-f]+$ ]]; then
-        local latest
-        latest=$(git ls-remote --tags --sort=-v:refname "$repo" 2>/dev/null | \
-            grep -v '\^{}' | \
-            head -1 | \
-            sed 's/.*refs\/tags\///' || echo "")
-        [[ -z "$latest" ]] && echo "?" || echo "$latest"
-        return
-    fi
 
-    # Get all tags and find the latest
-    local latest
-    latest=$(git ls-remote --tags --sort=-v:refname "$repo" 2>/dev/null | \
-        grep -v '\^{}' | \
-        head -1 | \
-        sed 's/.*refs\/tags\///' || echo "")
+def select_version(name, versions):
+    candidates = []
+    for version in versions:
+        key = version_key(name, version)
+        if key is None:
+            continue
+        release, channel, _ = key
+        if name == "LIBFYAML":
+            if (release + (0,))[:2] != (1, 0):
+                continue
+        elif channel != 4:
+            continue
+        if name == "GOYAML" and (not release or release[0] != 4):
+            continue
+        candidates.append((key, version))
+    if not candidates:
+        raise ValueError("no matching released versions")
+    return max(candidates)[1]
 
-    [[ -z "$latest" ]] && echo "?" || echo "$latest"
-}
 
-# Function to normalize version for comparison
-normalize_version() {
-    local version=$1
-    # Remove 'v' prefix and custom prefixes
-    echo "$version" | sed -E 's/^v//' | sed -E 's/^(snakeyaml|dist)-//'
-}
+def fetch(url):
+    request = Request(url, headers={"User-Agent": "yaml-test-runtimes/version-check"})
+    with urlopen(request, timeout=TIMEOUT) as response:
+        return response.read()
 
-# Function to compare versions
-is_update_available() {
-    local current=$1
-    local latest=$2
 
-    # Handle special cases
-    [[ "$latest" == "?" ]] && return 1
+def fetch_json(url):
+    return json.loads(fetch(url))
 
-    # Normalize and compare
-    local norm_current norm_latest
-    norm_current=$(normalize_version "$current")
-    norm_latest=$(normalize_version "$latest")
 
-    [[ "$norm_current" != "$norm_latest" ]]
-}
+def git_refs(repo, *args, patterns=()):
+    result = subprocess.run(
+        ["git", "ls-remote", *args, repo, *patterns],
+        check=True, capture_output=True, text=True, timeout=TIMEOUT,
+    )
+    return [line.split("\t", 1) for line in result.stdout.splitlines()]
 
-# Print header
-printf "%-12s %-15s %-15s %-12s %s\n" "Runtime" "Current" "Latest" "Status" "Repository"
-printf "%s\n" "──────────────────────────────────────────────────────────────────────────────────────────────"
 
-# Track if any updates available
-UPDATES_AVAILABLE=false
+def pypi_version(name, package):
+    data = fetch_json(f"https://pypi.org/pypi/{package}/json")
+    return select_version(name, (
+        version for version, files in data["releases"].items()
+        if any(not entry["yanked"] for entry in files)
+    ))
 
-# Check each runtime
-for runtime in "${RUNTIMES[@]}"; do
-    VAR=$(echo "$runtime" | tr 'a-z' 'A-Z')
 
-    REPO=$(get_config "REPO_${VAR}")
-    TAG=$(get_config "TAG_${VAR}")
-    PIN=$(get_config "PIN_${VAR}")
+def maven_release(artifact):
+    base = "https://repo.maven.apache.org/maven2"
+    metadata = ET.fromstring(fetch(f"{base}/{artifact}/maven-metadata.xml"))
+    return metadata.findtext("versioning/release")
 
-    # Check if pinned
-    if [[ "$PIN" == "1" ]]; then
-        REPO_DISPLAY="${REPO:-n/a}"
-        # For pinned items, still get latest as a guess
-        if [[ -n "$REPO" ]]; then
-            LATEST="($(get_latest_tag "$REPO" "$TAG"))"
-        else
-            LATEST="-"
-        fi
-        # Shorten commit SHAs
-        TAG_DISPLAY="$TAG"
-        if [[ ${#TAG} == 40 ]] && [[ "$TAG" =~ ^[0-9a-f]+$ ]]; then
-            TAG_DISPLAY="${TAG:0:8}..."
-        fi
-        printf "%-12s %-15s %-15s %-12s %s\n" "$runtime" "$TAG_DISPLAY" "$LATEST" "📌 pinned" "$REPO_DISPLAY"
-        continue
-    fi
 
-    if [[ -z "$REPO" ]]; then
-        printf "%-12s %-15s %-15s %-12s %s\n" "$runtime" "$TAG" "-" "⚠ no repo" "n/a"
-        continue
-    fi
+def registry_version(name):
+    if name == "DOTNET":
+        base = "https://api.nuget.org/v3-flatcontainer/yamldotnet"
+        return "v" + select_version(name, fetch_json(f"{base}/index.json")["versions"])
+    if name == "NPMYAML":
+        tags = fetch_json("https://registry.npmjs.org/-/package/yaml/dist-tags")
+        return "v" + (tags.get("next") or tags["latest"])
+    if name == "PPYAML":
+        release = fetch_json("https://fastapi.metacpan.org/v1/release/YAML-PP")
+        return release["version"]
+    if name == "PYYAML":
+        return pypi_version(name, "PyYAML")
+    if name == "RUAMEL":
+        return pypi_version(name, "ruamel.yaml")
+    if name == "RUSTYAML":
+        url = "https://crates.io/api/v1/crates/yaml_serde"
+        return fetch_json(url)["crate"]["max_stable_version"]
+    if name in {"SNAKE", "SNAKEENG"}:
+        artifact = {
+            "SNAKE": "org/yaml/snakeyaml",
+            "SNAKEENG": "org/snakeyaml/snakeyaml-engine",
+        }[name]
+        version = maven_release(artifact)
+        if not version:
+            raise ValueError("Maven Central did not return a release")
+        return f"{artifact.rsplit('/', 1)[-1]}-{version}"
+    return None
 
-    LATEST=$(get_latest_tag "$REPO" "$TAG")
 
-    # Determine status
-    if [[ ${#TAG} == 40 ]] && [[ "$TAG" =~ ^[0-9a-f]+$ ]]; then
-        # Commit SHA
-        STATUS="⚠ commit"
-        printf "%-12s %-15s %-15s %-12s %s\n" "$runtime" "${TAG:0:8}..." "$LATEST" "$STATUS" "$REPO"
-    elif [[ "$TAG" =~ ^[a-z]+$ ]]; then
-        # Branch tracking
-        STATUS="~ branch"
-        printf "%-12s %-15s %-15s %-12s %s\n" "$runtime" "$TAG" "$LATEST" "$STATUS" "$REPO"
-    elif is_update_available "$TAG" "$LATEST"; then
-        STATUS="⚠ update"
-        UPDATES_AVAILABLE=true
-        printf "%-12s %-15s %-15s %-12s %s\n" "$runtime" "$TAG" "$LATEST" "$STATUS" "$REPO"
-    else
-        STATUS="✓ current"
-        printf "%-12s %-15s %-15s %-12s %s\n" "$runtime" "$TAG" "$LATEST" "$STATUS" "$REPO"
-    fi
-done
+def check_runtime(runtime):
+    name, current, repo, _ = runtime
+    if re.fullmatch(r"[0-9a-f]{40}", current):
+        refs = dict((ref, sha) for sha, ref in git_refs(repo, patterns=("HEAD",)))
+        latest = refs["HEAD"]
+        return latest, "current" if current == latest else "different HEAD"
 
-if $UPDATE_MODE && $UPDATES_AVAILABLE; then
-    echo ""
-    echo "Run 'make version-update' to interactively update versions."
-fi
+    current_key = version_key(name, current)
+    if current_key is None:
+        refs = dict((ref, sha) for sha, ref in git_refs(repo, "--heads", patterns=(f"refs/heads/{current}",)))
+        return refs[f"refs/heads/{current}"], "branch"
+
+    latest = registry_version(name)
+    if latest is None:
+        latest = select_version(name, (
+            ref.removeprefix("refs/tags/")
+            for _, ref in git_refs(repo, "--tags", "--refs")
+        ))
+    latest_key = version_key(name, latest)
+    if latest_key is None:
+        raise ValueError(f"unrecognized upstream version {latest!r}")
+    if current_key < latest_key:
+        return latest, "update"
+    if current_key > latest_key:
+        return latest, "ahead"
+    return latest, "current"
+
+
+def check(runtime):
+    try:
+        return (*check_runtime(runtime), None)
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError,
+            ET.ParseError) as error:
+        return "-", "unavailable", str(error)
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Check upstream YAML runtime versions")
+    parser.add_argument("--update", action="store_true",
+                        help="summarize newer unpinned versions for manual updates")
+    args = parser.parse_args()
+    runtimes = read_config(CONFIG)
+    print(f"{'Runtime':<12} {'Current':<40} {'Upstream':<40} Status")
+    updates = []
+    failed = False
+    with ThreadPoolExecutor(max_workers=8) as executor:
+        for runtime, (latest, status, error) in zip(runtimes, executor.map(check, runtimes)):
+            name, current, _, pinned = runtime
+            label = name.lower()
+            print(f"{label:<12} {current:<40} {latest:<40} {status}"
+                  f"{' (pinned)' if pinned else ''}")
+            if error:
+                print(f"{label}: {error}", file=sys.stderr)
+                failed = True
+            if status == "update" and not pinned:
+                updates.append(f"{label}: {current} -> {latest}")
+    if args.update:
+        print("\nUnpinned updates")
+        print("\n".join(updates) if updates else "None found.")
+    return int(failed)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

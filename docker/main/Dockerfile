@@ -52,13 +52,17 @@ RUN apk update \
         gmp \
         icu-libs \
         libffi \
+        libgcc \
         libintl \
+        libssl3 \
+        libstdc++ \
         lua \
         openjdk8-jre \
         openjdk11-jre \
         nodejs \
         perl \
         python3 \
+        zlib \
  && true
 
 # Needed for old Haskell runtimes:

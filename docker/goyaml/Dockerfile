@@ -11,13 +11,7 @@ RUN git init --quiet \
  && git reset --hard FETCH_HEAD \
  && true
 
-COPY src /build
+COPY src/cmd/go-yaml-test /yaml/cmd/go-yaml-test
 
-WORKDIR /build
-
-RUN make build
-
-RUN cp \
-        go-yaml-test \
-        /export/usr/local/bin/yaml-test-parse-goyaml \
- && true
+RUN mkdir -p /export/usr/local/bin \
+ && go build -o /export/usr/local/bin/yaml-test-parse-goyaml ./cmd/go-yaml-test

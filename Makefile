@@ -8,7 +8,7 @@ QMAKE := $(MAKE) --no-print-directory
 default:
 
 force:
-	rm -fr .git/built/
+	rm -fr "$(shell git rev-parse --absolute-git-dir)/built"
 
 version-check:
 	bin/version-check

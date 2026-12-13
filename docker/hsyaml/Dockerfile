@@ -7,6 +7,7 @@ RUN apk update \
  && apk add \
         bash \
         cabal \
+        curl \
         g++ \
         ghc \
         git \
@@ -19,11 +20,13 @@ RUN git clone --branch=$TAG $REPO /build
 
 WORKDIR /build
 
+COPY hackage.config /root/.cabal/config
+
 RUN cabal update \
  && cabal new-build exe:yaml-test \
  && true
 
-COPY bin/* /export/usr/local/bin/
+COPY hsyaml/bin/* /export/usr/local/bin/
 
 RUN tag=$TAG \
  && cp \

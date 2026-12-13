@@ -69,3 +69,19 @@ This image is used by the following projects:
 Running `make test` will build the Docker image and then run a container from
 it and run a simple test program.
 The tester calls each parser with the YAML input string `foo: bar`.
+It reports a failure if any parser exits unsuccessfully or produces no output.
+Run the build serially in a Docker-enabled session.
+The commands below build and test the Linux x86-64 image.
+
+```sh
+DOCKER_DEFAULT_PLATFORM=linux/amd64 make -j1 build
+docker run --rm --platform linux/amd64 yamlio/yaml-test-runtimes:0.1.44 \
+    test-yaml-runtimes
+```
+
+## Checking upstream versions
+
+Run `make version-check` with Python 3.9 or newer, Git, and network access.
+The checker uses package registries and Git refs to report the latest versions.
+Pinned runtimes show their upstream versions or default-branch commits.
+`make version-update` prints unpinned candidates for manual updates.

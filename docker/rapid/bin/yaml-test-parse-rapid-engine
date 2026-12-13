@@ -1,6 +1,3 @@
-#!/bin/sh
+#!/bin/bash
 
-# ints handler:
-# YAML -> ints -> testsuite events
-
-ryml-yaml-events ts_ints --resolve-tags -
+exec ryml-parse-emit --ints --testsuite --resolve-tags -

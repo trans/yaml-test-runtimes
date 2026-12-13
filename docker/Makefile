@@ -6,8 +6,7 @@ VAR := $(shell echo $(NAME) | tr a-z A-Z)
 
 ROOT := $(shell git rev-parse --show-toplevel)
 
-BUILT := $(ROOT)/.git/built
-$(shell mkdir -p $(BUILT))
+BUILT := $(shell git rev-parse --absolute-git-dir)/built
 
 include $(ROOT)/Config.mk
 
@@ -38,15 +37,23 @@ else
     DEPS := $(shell find $(ROOT)/docker/$(NAME) -type f)
 endif
 DEPS += \
+    $(ROOT)/Config.mk \
     $(ROOT)/Makefile \
-    $(ROOT)/docker/Makefile \
+    $(ROOT)/docker/Makefile
+
+DOCKER_CONTEXT := .
+ifneq ($(filter refhs hsyaml,$(NAME)),)
+    DEPS += $(ROOT)/docker/hackage.config
+    DOCKER_CONTEXT := ..
+    DOCKER_ARGS += -f Dockerfile
+endif
 
 CMD ?= bash
 
 default:
 
 force:
-	rm -fr $(BUILD)
+	rm -f "$(BUILD)"
 
 build:: $(BUILD)
 
@@ -65,5 +72,6 @@ push::
 $(BUILD): $(DEPS)
 	docker build \
 	    $(DOCKER_ARGS) \
-	    -t $(DOCKER_IMAGE) .
-	touch $@
+	    -t $(DOCKER_IMAGE) $(DOCKER_CONTEXT)
+	mkdir -p "$(BUILT)"
+	touch "$@"

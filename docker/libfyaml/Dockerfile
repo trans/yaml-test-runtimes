@@ -13,8 +13,9 @@ RUN git init --quiet \
  && git reset --hard FETCH_HEAD \
  && true
 
+# Expose POSIX declarations such as posix_memalign in strict C mode.
 RUN ./bootstrap.sh \
- && ./configure \
+ && ./configure CPPFLAGS=-D_POSIX_C_SOURCE=200809L \
  && make install
 
 COPY bin/* /export/usr/local/bin/

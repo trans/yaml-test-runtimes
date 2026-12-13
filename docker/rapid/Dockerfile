@@ -29,13 +29,11 @@ RUN cmake \
 RUN cmake \
         --build build \
         -j \
-        --target ryml-yaml-events \
+        --target ryml-parse-emit \
  && true
 
-RUN cp \
-        "$(find build -name 'ryml-yaml-events*' -type f)" \
-        /export/usr/local/bin/ryml-yaml-events \
- && true
+# CMake gives the executable a versioned filename and an unversioned symlink.
+RUN cp -L build/tools/ryml-parse-emit /export/usr/local/bin/ryml-parse-emit
 
 COPY bin/yaml-test-parse-rapid-engine \
         /export/usr/local/bin/

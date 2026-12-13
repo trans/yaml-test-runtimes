@@ -14,8 +14,8 @@ RUN git init --quiet \
  && true
 
 RUN git fetch origin node_modules \
- && make node_modules \
- && rm -r node_modules/yaml \
+ && git worktree add --detach node_modules FETCH_HEAD \
+ && rm -r node_modules/.git node_modules/yaml \
  && mv node_modules /export/ \
  && true
 
